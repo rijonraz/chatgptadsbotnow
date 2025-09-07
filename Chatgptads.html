@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Coded by ChatGPT</title>
+  <!-- Telegram WebApp SDK -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;       /* slate-900 */
+      --card: #111827;     /* gray-900 */
+      --text: #e5e7eb;     /* gray-200 */
+      --muted: #9ca3af;    /* gray-400 */
+      --accent: #22c55e;   /* green-500 */
+      --accent-2: #60a5fa; /* blue-400 */
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; height: 100%; background: var(--bg); color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Inter, "Helvetica Neue", Arial;
+    }
+    .wrap { max-width: 720px; margin: 0 auto; padding: 20px; }
+    .topbar {
+      position: sticky; top: 0; z-index: 10;
+      background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0));
+      backdrop-filter: blur(6px);
+      border-bottom: 1px solid rgba(255,255,255,.06);
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px; padding: 16px 0; font-weight: 700; font-size: 1.1rem;
+    }
+    .chip { font-weight: 600; color: var(--accent); }
+    .card {
+      background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02));
+      border: 1px solid rgba(255,255,255,.06);
+      box-shadow: var(--shadow);
+      border-radius: 18px; padding: 20px;
+    }
+    .grid { display: grid; gap: 16px; grid-template-columns: 1fr; }
+    @media (min-width: 520px) { .grid { grid-template-columns: 1fr 1fr; } }
+    .btn {
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      width: 100%; padding: 16px 18px; border-radius: 14px; font-weight: 700; font-size: 1rem;
+      border: 1px solid rgba(255,255,255,.10); cursor: pointer; transition: transform .06s ease, opacity .2s ease;
+      background: #0b1220; color: var(--text);
+    }
+    .btn:active { transform: translateY(1px) scale(.99); }
+    .btn.primary { background: linear-gradient(180deg, rgba(34,197,94,.25), rgba(34,197,94,.15)); border-color: rgba(34,197,94,.35); }
+    .btn.secondary { background: linear-gradient(180deg, rgba(96,165,250,.25), rgba(96,165,250,.15)); border-color: rgba(96,165,250,.35); }
+    .muted { color: var(--muted); font-size: .92rem; }
+
+    .profile { display: none; margin-top: 16px; }
+    .row { display: grid; grid-template-columns: 120px 1fr; gap: 10px; align-items: center; }
+    .avatar { width: 100px; height: 100px; border-radius: 16px; background: #111827; display: grid; place-items: center; font-weight: 800; font-size: 1.8rem; }
+    .kv { display: grid; gap: 6px; }
+    .kv div { display: grid; grid-template-columns: 120px 1fr; gap: 8px; }
+    .tag { padding: 4px 8px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.08); border-radius: 999px; font-size: .82rem; }
+
+    .footer { margin-top: 24px; text-align: center; font-size: .8rem; color: var(--muted); }
+    .ad-note { font-size: .8rem; color: var(--muted); margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <div class="brand">Coded by <span class="chip">ChatGPT</span></div>
+    </header>
+
+    <main class="card">
+      <p class="muted">Welcome! Use the buttons below. The app auto-detects your Telegram profile when opened from your bot.</p>
+
+      <div class="grid" style="margin-top:14px;">
+        <button id="watchBtn" class="btn primary">🎬 Watch Now</button>
+        <button id="profileBtn" class="btn secondary">👤 Profile</button>
+      </div>
+
+      <!-- Profile panel -->
+      <section id="profilePanel" class="profile">
+        <div class="row">
+          <div id="avatar" class="avatar">👤</div>
+          <div class="kv">
+            <div><span class="muted">Name</span><strong id="fullName">—</strong></div>
+            <div><span class="muted">Username</span><span id="username">—</span></div>
+            <div><span class="muted">User ID</span><span id="userId">—</span></div>
+            <div><span class="muted">Language</span><span id="lang">—</span></div>
+            <div><span class="muted">Opened In</span><span id="platform">—</span></div>
+          </div>
+        </div>
+        <p class="ad-note">Note: Never expose your bot token in client code. This WebApp uses Telegram init data only.</p>
+      </section>
+
+      <!-- Ad mount point (script injected here on demand) -->
+      <div id="adMount" style="height:1px;width:1px;overflow:hidden;"></div>
+    </main>
+
+    <div class="footer">Bot: <span class="tag">@chatgptadsearnbot</span></div>
+  </div>
+
+  <script>
+    // ==== Telegram WebApp setup ====
+    const tg = window.Telegram ? window.Telegram.WebApp : null;
+    if (tg) {
+      try {
+        tg.expand();
+        tg.enableClosingConfirmation();
+        tg.setHeaderColor("secondary_bg_color");
+        tg.setBackgroundColor("#0f172a");
+      } catch (e) { /* noop */ }
+    }
+
+    // Helper: get user data safely
+    function getTGUser() {
+      if (!tg) return null;
+      const u = tg.initDataUnsafe?.user || null;
+      return u;
+    }
+
+    // Populate profile panel when opened
+    function fillProfile() {
+      const u = getTGUser();
+      const pnl = document.getElementById('profilePanel');
+      pnl.style.display = 'block';
+
+      const $ = (id) => document.getElementById(id);
+      if (!u) {
+        $('fullName').textContent = 'Open from Telegram to see your profile';
+        $('username').textContent = '—';
+        $('userId').textContent = '—';
+        $('lang').textContent = tg?.initDataUnsafe?.user?.language_code || navigator.language || '—';
+        $('platform').textContent = tg ? 'Telegram In-App Browser' : 'External Browser';
+        $('avatar').textContent = '👤';
+        return;
+      }
+
+      const name = [u.first_name, u.last_name].filter(Boolean).join(' ');
+      $('fullName').textContent = name || '—';
+      $('username').textContent = u.username ? '@' + u.username : '—';
+      $('userId').textContent = u.id || '—';
+      $('lang').textContent = u.language_code || navigator.language || '—';
+      $('platform').textContent = tg?.platform || 'Telegram';
+
+      // Simple avatar: initials
+      const initials = (u.first_name?.[0] || '') + (u.last_name?.[0] || '');
+      const av = document.getElementById('avatar');
+      av.textContent = initials || '👤';
+    }
+
+    // ==== Ads handling ====
+    // Provided SDK tag:
+    // <script src='//libtl.com/sdk.js' data-zone='9836298' data-sdk='show_9836298'></script>
+    // We'll inject this script on demand. Many SDKs expose a global function named by data-sdk.
+    // If the SDK supports direct calling (e.g., window.show_9836298), we try to call it after load.
+
+    let sdkLoadedOnce = false;
+    function loadAndShowAd() {
+      const mount = document.getElementById('adMount');
+
+      // Clean previous tag (optional)
+      mount.innerHTML = '';
+
+      const s = document.createElement('script');
+      s.src = '//libtl.com/sdk.js';
+      s.setAttribute('data-zone', '9836298');
+      s.setAttribute('data-sdk', 'show_9836298');
+      s.async = true;
+
+      s.onload = function () {
+        sdkLoadedOnce = true;
+        // Try to invoke if SDK exposes a callable function
+        try {
+          if (typeof window.show_9836298 === 'function') {
+            window.show_9836298();
+          }
+        } catch (e) { /* some SDKs auto-show a popup; ignore */ }
+      };
+
+      s.onerror = function () {
+        alert('Failed to load ad SDK. Please try again.');
+      };
+
+      mount.appendChild(s);
+    }
+
+    // ==== Button wiring ====
+    document.getElementById('profileBtn').addEventListener('click', fillProfile);
+    document.getElementById('watchBtn').addEventListener('click', function(){
+      // Provide subtle haptic feedback in Telegram
+      try { tg?.HapticFeedback?.impactOccurred('light'); } catch (e) {}
+      loadAndShowAd();
+    });
+
+    // Optional: prefill profile if Telegram already injected user
+    if (tg && tg.initDataUnsafe?.user) {
+      fillProfile();
+    }
+
+    // Safety note: NEVER put your bot token in frontend code. Use your bot to send the WebApp URL with a WebApp button.
+  </script>
+</body>
+</html>
